@@ -88,6 +88,9 @@ static int ts_ssl_servername_cb(SSL *s, int *ad, void *arg)
     rv = ts_ssl_trycert(s, ssl, file, sizeof(file) - 1, pem_filename, &found);
   }
 
+  /* No certificate for this name: fail with unrecognized_name (112), like a port without -C. */
+  if (!found) rv = SSL_TLSEXT_ERR_ALERT_FATAL;
+
 free_all:
   free(filename);
   return rv;

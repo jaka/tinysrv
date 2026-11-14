@@ -156,6 +156,10 @@ int ts_configuration_parse(ts_configuration_t *config, int argc, char **argv)
         switch (argv[i++][1]) {
 
           case 'k':
+#ifndef USE_SSL
+            /* Not an error: the port still answers TLS clients with an alert, as without -C. */
+            fprintf(stderr, "WARNING: -k %s: built without TLS support (make USE_SSL=1), serving plain HTTP.\n", argv[i]);
+#endif
             cur_socket->options |= DO_SSL;
             if (set_string(&cur_socket->port, argv[i]) < 0) error = 1;
             continue;
@@ -194,10 +198,7 @@ int ts_configuration_parse(ts_configuration_t *config, int argc, char **argv)
       /* Store IP to config_node. */
       if (set_string(&cur_socket->ipaddr, argv[i]) < 0) error = 1;
 
-      if (!cur_socket->port) {
-        error = 1;
-        continue;
-      }
+      /* Without -p or -k the address uses DEFAULT_PORT (see ts_bind). */
       if (!cur_socket->cert_path) cur_socket->options &= ~DO_SSL;
 
       /* Update global configuration list */

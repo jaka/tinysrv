@@ -82,10 +82,11 @@ static struct fork_process_s *subprocess_find(pid_t pid)
   return NULL;
 }
 
-void subprocess_run(void)
+/* Returns EXIT_FAILURE when a subprocess failed or could not be started, EXIT_SUCCESS on a requested shutdown. */
+int subprocess_run(void)
 {
   struct fork_process_s *cur_process;
-  int status, death_pipe[2];
+  int status, death_pipe[2], ret = EXIT_SUCCESS;
   pid_t new_pid, pid;
 
   if (pipe(death_pipe) < 0) {
@@ -115,6 +116,7 @@ void subprocess_run(void)
       }
       else {
         syslog(LOG_ERR, "Could not create a subprocess.");
+        ret = EXIT_FAILURE;
         terminated = 1;
       }
     }
@@ -129,7 +131,10 @@ void subprocess_run(void)
 
       if (WIFEXITED(status)) {
         syslog(LOG_INFO, "PID %ld exited with code %d", (long)pid, WEXITSTATUS(status));
-        if (WEXITSTATUS(status) == EXIT_FAILURE) terminated = 1;
+        if (WEXITSTATUS(status) == EXIT_FAILURE) {
+          ret = EXIT_FAILURE;
+          terminated = 1;
+        }
       }
       else if (WIFSIGNALED(status)) {
         syslog(LOG_INFO, "PID %ld terminated by signal %d", (long)pid, WTERMSIG(status));
@@ -142,7 +147,10 @@ void subprocess_run(void)
       if (errno == EINTR && terminated) {
         DEBUG_PRINT("SIGINT requested shutdown.");
       }
-      else terminated = 1;
+      else {
+        ret = EXIT_FAILURE;
+        terminated = 1;
+      }
     }
 
     if (terminated) {
@@ -160,4 +168,5 @@ void subprocess_run(void)
       break;
     }
   }
+  return ret;
 }

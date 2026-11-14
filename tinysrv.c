@@ -63,7 +63,7 @@ static int ts_bind(ts_socket_t *sock)
   ts_socket_t *cur_sock;
   char optbuf[64];
   const char *port;
-  int rv, sockfd, bound, one;
+  int rv, sockfd, bound, failed, one;
 
   memset(&hints, 0, sizeof(hints));
   hints.ai_family = AF_INET;
@@ -71,6 +71,7 @@ static int ts_bind(ts_socket_t *sock)
 
   /* Create sockets. */
   bound = 0;
+  failed = 0;
   one = 1;
   for (cur_sock = sock; cur_sock; cur_sock = cur_sock->next) {
 
@@ -80,7 +81,8 @@ static int ts_bind(ts_socket_t *sock)
     servinfo_base = NULL;
     rv = getaddrinfo(cur_sock->ipaddr, port, &hints, &servinfo_base);
     if (rv) {
-      syslog(LOG_ERR, "getaddrinfo: %s.", gai_strerror(rv));
+      syslog(LOG_ERR, "getaddrinfo %s:%s: %s.", cur_sock->ipaddr ? cur_sock->ipaddr : "*", port, gai_strerror(rv));
+      failed++;
       continue;
     }
 
@@ -121,10 +123,12 @@ static int ts_bind(ts_socket_t *sock)
     }
 
     freeaddrinfo(servinfo_base);
+    if (cur_sock->sockfd < 0) failed++;
   }
 
-  DEBUG_PRINT("Listening on %d sockets.", bound);
-  return bound ? 0 : -1;
+  /* Refuse to start with only some of the configured sockets: a missing one would go unnoticed. */
+  DEBUG_PRINT("Listening on %d sockets, %d failed.", bound, failed);
+  return failed ? -1 : 0;
 }
 
 /*
@@ -388,13 +392,11 @@ int main(int argc, char **argv)
 #ifdef FORK
   subprocess_init();
   subprocess_add(&ts_main_loop, (void *)config);
-  subprocess_run();
+  ret = subprocess_run();
   subprocess_quit();
 #else
-  ts_main_loop((void *)config);
+  ret = ts_main_loop((void *)config) ? EXIT_FAILURE : EXIT_SUCCESS;
 #endif
-
-  ret = EXIT_SUCCESS;
 
 cleanup:
   if (pidfd >= 0) {

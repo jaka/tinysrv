@@ -15,7 +15,7 @@ struct fork_process_s {
 
 void subprocess_init(void);
 void subprocess_quit(void);
-void subprocess_run(void);
+int subprocess_run(void);
 int subprocess_add(int (*)(void *), void *);
 
 #endif

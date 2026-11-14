@@ -55,8 +55,7 @@ static const char content_noSSL[] =
     "\x03\x00" /* Version 3.0 */
     "\x00\x02" /* length 02 */
     "\x02"     /* fatal */
-    "\x00"     /* 0 close notify, 0x28 Handshake failure 40, 0x31 TLS access denied 49 */
-    "\x00";    /* string terminator (not part of actual response) */
+    "\x70";    /* 0x70 Unrecognized name 112, like a host without a certificate under -C */
 
 static const char content_jsclose[] =
     "<!DOCTYPE html><html><head><meta charset='utf-8'/>"

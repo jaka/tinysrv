@@ -1,5 +1,5 @@
 OPTS	:= -O2
-CFLAGS	+= -D_GNU_SOURCE -Isrc -std=c99 -Wall -Wextra -fdata-sections -ffunction-sections -fno-strict-aliasing -fPIC -MMD -MP
+CFLAGS	+= -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -Isrc -std=c99 -Wall -Wextra -fdata-sections -ffunction-sections -fno-strict-aliasing -fPIC -MMD -MP
 LDFLAGS	+= -Wl,--gc-sections
 SFLAGS	:= -s -R .comment -R .gnu.version -R .note -R .note.ABI-tag
 
