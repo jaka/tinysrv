@@ -290,9 +290,17 @@ int ts_main_loop(void *arg)
 #ifdef USE_SSL
   /* SSL */
   SSL_library_init();
+  if (ts_ssl_init() < 0) {
+    syslog(LOG_CRIT, "Cannot create TLS context!");
+    return 1;
+  }
 #endif /* USE_SSL */
 
   ts_listen(config->sock);
+
+#ifdef USE_SSL
+  ts_ssl_free();
+#endif /* USE_SSL */
 
   syslog(LOG_INFO, "Received termination signal. Shutting down server.");
 

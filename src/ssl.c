@@ -8,26 +8,21 @@
 #include <sys/stat.h> /* struct stat */
 #include <syslog.h>   /* syslog() */
 
-static int ts_ssl_loadcert(SSL *s, struct ts_ssl *ssl, const char *file)
-{
-  ssl->subcontext = SSL_CTX_new(TLS_server_method());
-  if (!ssl->subcontext) return SSL_TLSEXT_ERR_ALERT_FATAL;
+/* Shared by all connections; certificates are loaded per handshake. */
+static SSL_CTX *ts_ssl_context;
 
-  SSL_CTX_set_options(ssl->subcontext, SSL_OP_SINGLE_DH_USE);
-  /*
-  Load every certificate in the file, so intermediates (e.g. a Let's Encrypt fullchain.pem)
-  are sent too. A key of another type than the certificate (e.g. EC key, RSA certificate)
-  loads without error, so check the pair explicitly. Log it: the client only sees a failed
-  handshake.
-  */
-  if (SSL_CTX_use_certificate_chain_file(ssl->subcontext, file) <= 0 ||
-      SSL_CTX_use_PrivateKey_file(ssl->subcontext, file, SSL_FILETYPE_PEM) <= 0 ||
-      !SSL_CTX_check_private_key(ssl->subcontext)) {
+/*
+Load the full chain and key into this connection; a renewed file is used at once. A key of
+another type than the certificate loads without error, so check the pair explicitly.
+*/
+static int ts_ssl_loadcert(SSL *s, const char *file)
+{
+  if (SSL_use_certificate_chain_file(s, file) <= 0 ||
+      SSL_use_PrivateKey_file(s, file, SSL_FILETYPE_PEM) <= 0 ||
+      !SSL_check_private_key(s)) {
     syslog(LOG_ERR, "Cannot use certificate file %s: missing or mismatched certificate or key.", file);
     return SSL_TLSEXT_ERR_ALERT_FATAL;
   }
-
-  SSL_set_SSL_CTX(s, ssl->subcontext);
   return SSL_TLSEXT_ERR_OK;
 }
 
@@ -42,7 +37,7 @@ static int ts_ssl_trycert(SSL *s, struct ts_ssl *ssl, char *file, int buflen, co
   if (stat(file, &st) || (st.st_mode & S_IFMT) != S_IFREG) return SSL_TLSEXT_ERR_OK;
 
   *found = 1;
-  return ts_ssl_loadcert(s, ssl, file);
+  return ts_ssl_loadcert(s, file);
 }
 
 static int ts_ssl_servername_cb(SSL *s, int *ad, void *arg)
@@ -53,7 +48,9 @@ static int ts_ssl_servername_cb(SSL *s, int *ad, void *arg)
   char *filename, *pem_filename, *p;
 
   (void)ad;
-  ssl = (struct ts_ssl *)arg;
+  (void)arg;
+  ssl = (struct ts_ssl *)SSL_get_app_data(s);
+  if (!ssl) return SSL_TLSEXT_ERR_ALERT_FATAL;
 
   /* Get servername from SSL request and save it. */
   ssl->servername = (char *)SSL_get_servername(s, TLSEXT_NAMETYPE_host_name);
@@ -96,27 +93,38 @@ free_all:
   return rv;
 }
 
+/* Call once per worker before the first session. Returns 0 or -1. */
+int ts_ssl_init(void)
+{
+  ts_ssl_context = SSL_CTX_new(TLS_server_method());
+  if (!ts_ssl_context) return -1;
+
+  SSL_CTX_set_min_proto_version(ts_ssl_context, TLS1_2_VERSION);
+  SSL_CTX_set_options(ts_ssl_context, SSL_OP_NO_COMPRESSION);
+  SSL_CTX_set_tlsext_servername_callback(ts_ssl_context, ts_ssl_servername_cb);
+  return 0;
+}
+
+void ts_ssl_free(void)
+{
+  SSL_CTX_free(ts_ssl_context);
+  ts_ssl_context = NULL;
+}
+
 /*
 Prepare a TLS session on a non-blocking socket. The handshake itself (SSL_accept) is driven
 by the caller as the socket becomes ready. Returns 0 on success, -1 on failure.
 */
 int ts_ssl_session_init(struct ts_ssl *ssl, int fd)
 {
-  ssl->context = SSL_CTX_new(TLS_server_method());
-  if (!ssl->context) return -1;
-
-  SSL_CTX_set_min_proto_version(ssl->context, TLS1_2_VERSION);
-  SSL_CTX_set_options(ssl->context, SSL_OP_NO_COMPRESSION);
-  SSL_CTX_set_tlsext_servername_callback(ssl->context, ts_ssl_servername_cb);
-  SSL_CTX_set_tlsext_servername_arg(ssl->context, ssl);
-
-  /* On failure ssl->context is released by ts_ssl_session_close(). */
-  ssl->s = SSL_new(ssl->context);
+  /* On failure ssl->s is released by ts_ssl_session_close(). */
+  ssl->s = SSL_new(ts_ssl_context);
   if (!ssl->s) return -1;
 
+  /* For ts_ssl_servername_cb(). */
+  SSL_set_app_data(ssl->s, ssl);
   if (!SSL_set_fd(ssl->s, fd)) return -1;
 
-  ssl->subcontext = NULL;
   return 0;
 }
 
@@ -128,14 +136,6 @@ int ts_ssl_session_close(struct ts_ssl *ssl)
     SSL_set_shutdown(ssl->s, SSL_SENT_SHUTDOWN | SSL_RECEIVED_SHUTDOWN);
     SSL_free(ssl->s);
     ssl->s = NULL;
-  }
-  if (ssl->subcontext != NULL) {
-    SSL_CTX_free(ssl->subcontext);
-    ssl->subcontext = NULL;
-  }
-  if (ssl->context != NULL) {
-    SSL_CTX_free(ssl->context);
-    ssl->context = NULL;
   }
   return 0;
 }

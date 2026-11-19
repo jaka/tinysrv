@@ -398,10 +398,13 @@ static void client_close(ts_client_t *c)
 /*
 Lingering close: closing a socket with unread data makes the kernel send RST, which can
 destroy the response before the client has read it. Send FIN first, then discard whatever
-the client still sends until it closes or the deadline passes.
+the client still sends until it closes or the deadline passes. Not needed when the request
+was complete and nothing is unread.
 */
 static void client_linger(ts_client_t *c)
 {
+  char peek;
+
   if (c->connection.filefd >= 0) close(c->connection.filefd);
   c->connection.filefd = -1;
 
@@ -418,6 +421,11 @@ static void client_linger(ts_client_t *c)
 #endif /* USE_SSL */
 
   if (shutdown(c->fd, SHUT_WR)) {
+    client_close(c);
+    return;
+  }
+
+  if (!c->more_input && recv(c->fd, &peek, 1, MSG_PEEK | MSG_DONTWAIT) < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
     client_close(c);
     return;
   }
@@ -527,7 +535,7 @@ static void client_respond(ts_client_t *c)
   ps_connection_t *connection = &c->connection;
   int http_error, yes;
   unsigned int index;
-  char content_length[21];
+  char content_length[21], *end;
 
   DEBUG_PRINT("Received %d bytes on socket %d.", c->buf_len, c->fd);
 
@@ -538,6 +546,11 @@ static void client_respond(ts_client_t *c)
   */
   yes = 1;
   setsockopt(c->fd, IPPROTO_TCP, TCP_CORK, (void *)&yes, sizeof(yes));
+
+  /* Check before the buffer is reused: a body or extra bytes mean the client may send more. */
+  end = strstr(c->buf, "\r\n\r\n");
+  c->more_input = !end || end + 4 != c->buf + c->buf_len ||
+                  strcasestr(c->buf, "\ncontent-length:") || strcasestr(c->buf, "\ntransfer-encoding:");
 
   if (!CLIENT_TLS(c) && c->buf[0] == 0x16) {
     /* TLS handshake on a plain socket: answer with an alert instead of an HTTP response. */

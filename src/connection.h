@@ -46,6 +46,8 @@ struct ts_client {
   int buf_pos;
   int header_sent;
   off_t body_sent;
+  /* client may still send data: linger before closing */
+  int more_input;
 };
 
 typedef struct ts_client ts_client_t;

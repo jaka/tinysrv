@@ -11,12 +11,12 @@
 
 struct ts_ssl {
   SSL *s;
-  SSL_CTX *context;
-  SSL_CTX *subcontext;
   const char *servername;
   const char *cert_path;
 };
 
+int ts_ssl_init(void);
+void ts_ssl_free(void);
 int ts_ssl_session_init(struct ts_ssl *, int);
 int ts_ssl_session_close(struct ts_ssl *);
 
@@ -24,8 +24,6 @@ int ts_ssl_session_close(struct ts_ssl *);
 
 struct ts_ssl {
   void *s;
-  void *context;
-  void *subcontext;
   const char *servername;
   const char *cert_path;
 };
