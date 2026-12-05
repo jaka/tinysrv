@@ -147,10 +147,8 @@ int http_header_parse(ps_http_request_header_t *header, char *buffer, int *error
   tok = tu_strtok(&str, &tok_length, " \t");
   DEBUG_PRINT("Got method: %.*s", tok_length, tok);
   if (!tok_length) return -1;
-  if (tok_length == 3 && !strncasecmp(tok, "GET", 3))
-    header->method = HTTP_METHOD_GET;
-  else if (tok_length == 4 && !strncasecmp(tok, "HEAD", 4))
-    header->method = HTTP_METHOD_HEAD;
+  if (tok_length == 3 && !strncasecmp(tok, "GET", 3)) header->method = HTTP_METHOD_GET;
+  else if (tok_length == 4 && !strncasecmp(tok, "HEAD", 4)) header->method = HTTP_METHOD_HEAD;
   else if (tok_length == 4 && !strncasecmp(tok, "POST", 4)) {
     header->method = HTTP_METHOD_POST;
     *error = 501;
@@ -182,9 +180,8 @@ int http_header_parse(ps_http_request_header_t *header, char *buffer, int *error
   DEBUG_PRINT("Got HTTP version: %.*s", tok_length, tok);
   if (tok_length != 8) return -1;
 
-  if (strncmp(tok, "HTTP/", 5) || *(tok + 5) != '1')
-    /* Only HTTP/1.x is supported. */
-    return -1;
+  /* Only HTTP/1.x is supported. */
+  if (strncmp(tok, "HTTP/", 5) || *(tok + 5) != '1') return -1;
 
   switch (*(tok + 7)) {
     case '1':

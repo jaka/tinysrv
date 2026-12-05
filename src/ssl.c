@@ -17,9 +17,7 @@ another type than the certificate loads without error, so check the pair explici
 */
 static int ts_ssl_loadcert(SSL *s, const char *file)
 {
-  if (SSL_use_certificate_chain_file(s, file) <= 0 ||
-      SSL_use_PrivateKey_file(s, file, SSL_FILETYPE_PEM) <= 0 ||
-      !SSL_check_private_key(s)) {
+  if (SSL_use_certificate_chain_file(s, file) <= 0 || SSL_use_PrivateKey_file(s, file, SSL_FILETYPE_PEM) <= 0 || !SSL_check_private_key(s)) {
     syslog(LOG_ERR, "Cannot use certificate file %s: missing or mismatched certificate or key.", file);
     return SSL_TLSEXT_ERR_ALERT_FATAL;
   }
@@ -140,4 +138,6 @@ int ts_ssl_session_close(struct ts_ssl *ssl)
   return 0;
 }
 
+#else
+typedef int ts_ssl_unused;
 #endif /* USE_SSL */

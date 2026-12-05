@@ -1,11 +1,14 @@
 AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortEnumsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: false
 AllowShortLoopsOnASingleLine: true
 IndentCaseLabels: true
 BreakBeforeBraces: Custom
 BraceWrapping:
   AfterFunction: true
-  AfterControlStatement: false
   BeforeElse: true
-PointerAlignment: Right
-ColumnLimit: 0
+ColumnLimit: 150
+AlwaysBreakBeforeMultilineStrings: true
+BinPackArguments: false
+BreakStringLiterals: false
+PenaltyExcessCharacter: 1

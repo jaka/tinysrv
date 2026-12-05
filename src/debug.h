@@ -1,15 +1,13 @@
 #ifndef _DEBUG_H
 #define _DEBUG_H
 
-#ifdef DEBUG
-#include <stdio.h>
-#endif
+void debug_location(const char *, int);
+void debug_print(const char *, ...);
 
 #ifdef DEBUG
-#define DEBUG_PRINT(fmt, args...) fprintf(stderr, "DEBUG: %s:%d:%s(): " fmt "\n", \
-                                          __FILE__, __LINE__, __func__, ##args)
+#define DEBUG_PRINT debug_location(__FILE__, __LINE__), debug_print
 #else
-#define DEBUG_PRINT(x, y...)
+#define DEBUG_PRINT 1 ? (void)0 : debug_print
 #endif
 
 #endif

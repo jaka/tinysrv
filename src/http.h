@@ -37,7 +37,8 @@ static const http_field_key_t http_field_keys[] = {
     {HEADER_CONTENT_TYPE_STR, sizeof(HEADER_CONTENT_TYPE_STR) - 1},
     {HEADER_CONTENT_LENGTH_STR, sizeof(HEADER_CONTENT_LENGTH_STR) - 1},
     {HEADER_LOCATION_STR, sizeof(HEADER_LOCATION_STR) - 1},
-    {NULL, 0}};
+    {NULL, 0},
+};
 
 #define HTTP_HEADER_FIELDS (sizeof(http_field_keys) / sizeof(http_field_key_t))
 
@@ -103,7 +104,8 @@ static const ps_http_status_t http_statuses[] = {
     {403, "Forbidden"},
     {404, "Not Found"},
     {501, "Not Implemented"},
-    {0, NULL}};
+    {0, NULL},
+};
 
 int http_header_parse(ps_http_request_header_t *, char *, int *);
 char *http_header_getvalue(ps_http_request_header_t *, const unsigned int);

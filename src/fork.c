@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdlib.h> /* EXIT_FAILURE */
+#include <string.h>
 #include <sys/prctl.h>
 #include <sys/wait.h> /* waitpid() */
 #include <syslog.h>   /* openlog(), syslog() */
@@ -64,7 +65,7 @@ static int subprocess_setup_signal_handler(void)
 
   sa.sa_flags = SA_RESTART;
   if (sigaction(SIGTERM, &sa, NULL) < 0) {
-    syslog(LOG_ERR, "Signal handler could not be set: %m.");
+    syslog(LOG_ERR, "Signal handler could not be set: %s.", strerror(errno));
     return -1;
   }
 
@@ -90,7 +91,7 @@ int subprocess_run(void)
   pid_t new_pid, pid;
 
   if (pipe(death_pipe) < 0) {
-    syslog(LOG_WARNING, "pipe: %m.");
+    syslog(LOG_WARNING, "pipe: %s.", strerror(errno));
     death_pipe[0] = death_pipe[1] = -1;
   }
   subprocess_death_fd = death_pipe[0];

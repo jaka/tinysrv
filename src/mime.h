@@ -165,6 +165,7 @@ static const mime_t default_mimes[] = {
     {"js", 2, "application/javascript", SEND_JS, NULL, 0},
     {"css", 3, "text/css", SEND_CSS, NULL, 0},
     {"txt", 3, "text/plain", SEND_TXT, NULL, 0},
-    {NULL, 0, "text/html", SEND_UNK_EXT, NULL, 0}};
+    {NULL, 0, "text/html", SEND_UNK_EXT, NULL, 0},
+};
 
 #endif

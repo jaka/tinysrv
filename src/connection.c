@@ -24,8 +24,7 @@ static const mime_t *get_mime(char *ext)
   ext++;
 
   for (i = 0; default_mimes[i].ext; i++)
-    if (!strncasecmp(ext, default_mimes[i].ext, default_mimes[i].ext_len) && !ext[default_mimes[i].ext_len])
-      return &default_mimes[i];
+    if (!strncasecmp(ext, default_mimes[i].ext, default_mimes[i].ext_len) && !ext[default_mimes[i].ext_len]) return &default_mimes[i];
 
   return &default_mimes[i];
 }
@@ -156,8 +155,7 @@ static int handle_redirect(ps_connection_t *connection)
 
   DEBUG_PRINT("Query: %s.", query);
 
-  if (!strcasestr(query, "=http") && !strcasestr(query, "\\x3dhttp") && !strcasestr(query, "%5Cx3dhttp"))
-    return -1;
+  if (!strcasestr(query, "=http") && !strcasestr(query, "\\x3dhttp") && !strcasestr(query, "%5Cx3dhttp")) return -1;
 
   /* Decoded string could be shorter, but +1 for termination. */
   decoded_query = malloc((strlen(query) + 1) * sizeof(char));
@@ -201,17 +199,15 @@ static int handle_jsclose(ps_connection_t *connection, const mime_t *mime)
   char *accept;
   int cont;
 
-  if (mime->ext)
-    /* We return JSCLOSE if file extension is htm or html. */
-    cont = !strcmp(mime->ext, "htm") || !strcmp(mime->ext, "html");
+  /* We return JSCLOSE if file extension is htm or html. */
+  if (mime->ext) cont = !strcmp(mime->ext, "htm") || !strcmp(mime->ext, "html");
   else if (!mime->ext_len) {
     /* Or if Mimetype is unknown. */
     accept = http_header_getvalue(connection->request, HEADER_ACCEPT);
     cont = accept && strcmp(accept, "\x2A\x2F\x2A"); /*  * / *  */
     free(accept);
   }
-  else
-    cont = 0;
+  else cont = 0;
 
   if (!cont) return -1;
 
@@ -549,8 +545,7 @@ static void client_respond(ts_client_t *c)
 
   /* Check before the buffer is reused: a body or extra bytes mean the client may send more. */
   end = strstr(c->buf, "\r\n\r\n");
-  c->more_input = !end || end + 4 != c->buf + c->buf_len ||
-                  strcasestr(c->buf, "\ncontent-length:") || strcasestr(c->buf, "\ntransfer-encoding:");
+  c->more_input = !end || end + 4 != c->buf + c->buf_len || strcasestr(c->buf, "\ncontent-length:") || strcasestr(c->buf, "\ntransfer-encoding:");
 
   if (!CLIENT_TLS(c) && c->buf[0] == 0x16) {
     /* TLS handshake on a plain socket: answer with an alert instead of an HTTP response. */

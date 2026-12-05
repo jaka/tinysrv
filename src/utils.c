@@ -1,7 +1,37 @@
 #include "utils.h"
+#include "debug.h"
 
 #include <ctype.h>  /* isprint(), isdigit(), tolower(), isalnum() */
 #include <string.h> /* strlen() */
+
+#ifdef DEBUG
+#include <stdarg.h>
+#include <stdio.h>
+
+static const char *debug_file;
+static int debug_line;
+
+void debug_location(const char *file, int line)
+{
+  debug_file = file;
+  debug_line = line;
+}
+
+void debug_print(const char *fmt, ...)
+{
+  char buf[1024];
+  int len;
+  va_list ap;
+
+  len = snprintf(buf, sizeof(buf), "DEBUG: %s:%d: ", debug_file, debug_line);
+  if (len < 0 || len >= (int)sizeof(buf) - 1) return;
+  va_start(ap, fmt);
+  vsnprintf(buf + len, sizeof(buf) - len - 1, fmt, ap);
+  va_end(ap);
+  strcat(buf, "\n");
+  fputs(buf, stderr);
+}
+#endif
 
 char *tu_strtok(char **str, unsigned int *match_length, const char *delimiters)
 {

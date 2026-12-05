@@ -100,7 +100,7 @@ static int ts_bind(ts_socket_t *sock)
 
       sockfd = socket(servinfo->ai_family, servinfo->ai_socktype | SOCK_NONBLOCK, servinfo->ai_protocol);
       if (sockfd < 0) {
-        syslog(LOG_ERR, "socket: %m - %s:%s", cur_sock->ipaddr, port);
+        syslog(LOG_ERR, "socket: %s - %s:%s", strerror(errno), cur_sock->ipaddr, port);
         continue;
       }
 
@@ -108,11 +108,9 @@ static int ts_bind(ts_socket_t *sock)
 #ifdef SO_REUSEPORT
           setsockopt(sockfd, SOL_SOCKET, SO_REUSEPORT, &one, sizeof(int)) ||
 #endif
-          setsockopt(sockfd, SOL_TCP, TCP_NODELAY, &one, sizeof(int)) ||
-          bind(sockfd, servinfo->ai_addr, servinfo->ai_addrlen) ||
-          listen(sockfd, TS_BACKLOG)) {
+          setsockopt(sockfd, SOL_TCP, TCP_NODELAY, &one, sizeof(int)) || bind(sockfd, servinfo->ai_addr, servinfo->ai_addrlen) || listen(sockfd, TS_BACKLOG)) {
         close(sockfd);
-        syslog(LOG_ERR, "Abort: %m - %s:%s", cur_sock->ipaddr, port);
+        syslog(LOG_ERR, "Abort: %s - %s:%s", strerror(errno), cur_sock->ipaddr, port);
         continue;
       }
 
@@ -201,7 +199,7 @@ static int ts_listen(ts_socket_t *sock)
 
     if (select_rv < 0) {
       if (errno == EINTR || terminated) continue;
-      syslog(LOG_ERR, "Child select() returned error: %m.");
+      syslog(LOG_ERR, "Child select() returned error: %s.", strerror(errno));
       exit(EXIT_FAILURE);
     }
 
@@ -231,13 +229,13 @@ static int ts_listen(ts_socket_t *sock)
             The connection stays queued and the listener stays readable, so retrying at once
             would spin. Pause, and log only the first failure until an accept succeeds again.
             */
-            if (!accept_failing) syslog(LOG_WARNING, "Child accept() returned error: %m. Pausing new connections.");
+            if (!accept_failing) syslog(LOG_WARNING, "Child accept() returned error: %s. Pausing new connections.", strerror(errno));
             accept_failing = 1;
             accept_resume = monotonic_ms() + ACCEPT_RETRY_MS;
           }
           /* EAGAIN: no more pending connections; ECONNABORTED: the client gave up before we accepted. */
           else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != ECONNABORTED && errno != EINTR)
-            syslog(LOG_WARNING, "Child accept() returned error: %m.");
+            syslog(LOG_WARNING, "Child accept() returned error: %s.", strerror(errno));
           break;
         }
 
@@ -268,15 +266,15 @@ int ts_main_loop(void *arg)
   /* Change user, but not when we are already running as it. */
   if (config->pw != NULL && getuid() != config->pw->pw_uid) {
     if (initgroups(config->pw->pw_name, config->pw->pw_gid) < 0) {
-      syslog(LOG_ERR, "initgroups %s: %m", config->pw->pw_name);
+      syslog(LOG_ERR, "initgroups %s: %s", config->pw->pw_name, strerror(errno));
       return 1;
     }
     if (setgid(config->pw->pw_gid) < 0) {
-      syslog(LOG_ERR, "setgid %d: %m", config->pw->pw_gid);
+      syslog(LOG_ERR, "setgid %d: %s", config->pw->pw_gid, strerror(errno));
       return 1;
     }
     if (setuid(config->pw->pw_uid) < 0) {
-      syslog(LOG_ERR, "setuid %d: %m", config->pw->pw_uid);
+      syslog(LOG_ERR, "setuid %d: %s", config->pw->pw_uid, strerror(errno));
       return 1;
     }
   }
@@ -355,7 +353,7 @@ int main(int argc, char **argv)
   }
 
   if (!config->do_foreground && daemon(1, 0)) {
-    fprintf(stderr, "ERROR: Failed to daemonize, exiting: %m.\n");
+    fprintf(stderr, "ERROR: Failed to daemonize, exiting: %s.\n", strerror(errno));
     goto cleanup;
   }
 
@@ -379,7 +377,7 @@ int main(int argc, char **argv)
   if (pidfd >= 0) {
     int pid_length = snprintf(pid, sizeof(pid), "%d\n", getpid());
     if (ftruncate(pidfd, 0) < 0 || (pid_length > 0 && write(pidfd, pid, pid_length) != pid_length))
-      syslog(LOG_WARNING, "Could not write PID file %s: %m", config->pidfile);
+      syslog(LOG_WARNING, "Could not write PID file %s: %s", config->pidfile, strerror(errno));
   }
 
   /* Handle things for changing user. */
